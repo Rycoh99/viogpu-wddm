@@ -86,6 +86,8 @@ extern "C"
 // Windows 7 (NT 6.1) does not support NonPagedPoolNx (bugchecks BAD_POOL_CALLER)
 // or ExAllocatePoolZero / ExAllocatePoolUninitialized (WDK 10+). Route pool
 // allocations through ExAllocatePoolWithTag with NonPagedPool instead.
+#pragma warning(push)
+#pragma warning(disable : 4996)
 static __forceinline PVOID VioGpuAllocZero(POOL_TYPE PoolType, SIZE_T Size, ULONG Tag)
 {
     POOL_TYPE pt = (PoolType == NonPagedPoolNx) ? NonPagedPool : PoolType;
@@ -102,6 +104,7 @@ static __forceinline PVOID VioGpuAllocUninit(POOL_TYPE PoolType, SIZE_T Size, UL
     POOL_TYPE pt = (PoolType == NonPagedPoolNx) ? NonPagedPool : PoolType;
     return ExAllocatePoolWithTag(pt, Size, Tag);
 }
+#pragma warning(pop)
 #else
 #define VioGpuAllocZero   ExAllocatePoolZero
 #define VioGpuAllocUninit ExAllocatePoolUninitialized

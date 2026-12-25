@@ -2483,7 +2483,10 @@ void VioGpuAdapter::MFenceWrite(ULONGLONG phys, UINT64 value)
     PHYSICAL_ADDRESS pa;
     pa.QuadPart = (LONGLONG)physPage;
 #ifdef VIOGPU_WIN7
+#pragma warning(push)
+#pragma warning(disable : 4996)
     volatile UINT64 *mapped = (volatile UINT64 *)MmMapIoSpace(pa, PAGE_SIZE, MmCached);
+#pragma warning(pop)
 #else
     volatile UINT64 *mapped = (volatile UINT64 *)MmMapIoSpaceEx(pa, PAGE_SIZE, PAGE_READWRITE);
 #endif
@@ -2553,7 +2556,10 @@ volatile UINT64 *VioGpuAdapter::MFenceMapPin(ULONGLONG phys)
     PHYSICAL_ADDRESS pa;
     pa.QuadPart = (LONGLONG)physPage;
 #ifdef VIOGPU_WIN7
+#pragma warning(push)
+#pragma warning(disable : 4996)
     volatile UINT64 *mapped = (volatile UINT64 *)MmMapIoSpace(pa, PAGE_SIZE, MmCached);
+#pragma warning(pop)
 #else
     volatile UINT64 *mapped = (volatile UINT64 *)MmMapIoSpaceEx(pa, PAGE_SIZE, PAGE_READWRITE);
 #endif
