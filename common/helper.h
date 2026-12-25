@@ -105,6 +105,16 @@ static __forceinline PVOID VioGpuAllocUninit(POOL_TYPE PoolType, SIZE_T Size, UL
     return ExAllocatePoolWithTag(pt, Size, Tag);
 }
 #pragma warning(pop)
+
+// Windows 7 x64 ntoskrnl.exe does not export KeInitializeSpinLock (WDK 7
+// defined it as a FORCEINLINE zeroing *SpinLock). WDK 10 declares it as an
+// import, which causes MmLoadSystemImage to fail with Code 39 on Win7.
+static __forceinline VOID VioGpuWin7InitSpinLock(_Out_ PKSPIN_LOCK SpinLock)
+{
+    *SpinLock = 0;
+}
+#undef KeInitializeSpinLock
+#define KeInitializeSpinLock(SpinLock) VioGpuWin7InitSpinLock(SpinLock)
 #else
 #define VioGpuAllocZero   ExAllocatePoolZero
 #define VioGpuAllocUninit ExAllocatePoolUninitialized
