@@ -210,10 +210,12 @@ extern "C" NTSTATUS DriverEntry(_In_ DRIVER_OBJECT *pDriverObject, _In_ UNICODE_
     InitialData.DxgkDdiPatch = VioGpu3DPatch;
     InitialData.DxgkDdiSubmitCommand = VioGpu3DSubmitCommand;
 
+    InitialData.DxgkDdiSetPalette = VioGpu3DSetPalette;
     InitialData.DxgkDdiSetPointerPosition = VioGpu3DSetPointerPosition;
     InitialData.DxgkDdiSetPointerShape = VioGpu3DSetPointerShape;
     InitialData.DxgkDdiIsSupportedVidPn = VioGpu3DIsSupportedVidPn;
     InitialData.DxgkDdiRecommendFunctionalVidPn = VioGpu3DRecommendFunctionalVidPn;
+    InitialData.DxgkDdiRecommendVidPnTopology = VioGpu3DRecommendVidPnTopology;
     InitialData.DxgkDdiEnumVidPnCofuncModality = VioGpu3DEnumVidPnCofuncModality;
     InitialData.DxgkDdiSetVidPnSourceVisibility = VioGpu3DSetVidPnSourceVisibility;
     InitialData.DxgkDdiCommitVidPn = VioGpu3DCommitVidPn;
@@ -1408,6 +1410,17 @@ VioGpu3DStopDeviceAndReleasePostDisplayOwnership(_In_ VOID *pDeviceContext,
     VIOGPU_ASSERT_CHK(pAdapter != NULL);
 
     return pAdapter->StopDeviceAndReleasePostDisplayOwnership(TargetId, DisplayInfo);
+}
+
+NTSTATUS
+APIENTRY
+VioGpu3DSetPalette(_In_ CONST HANDLE hAdapter, _In_ CONST DXGKARG_SETPALETTE *pSetPalette)
+{
+    PAGED_CODE();
+    UNREFERENCED_PARAMETER(hAdapter);
+    UNREFERENCED_PARAMETER(pSetPalette);
+    DbgPrint(TRACE_LEVEL_VERBOSE, ("<---> %s\n", __FUNCTION__));
+    return STATUS_SUCCESS;
 }
 
 NTSTATUS

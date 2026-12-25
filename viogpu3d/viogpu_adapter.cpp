@@ -1024,6 +1024,11 @@ NTSTATUS VioGpuAdapter::QueryAdapterInfo(_In_ CONST DXGKARG_QUERYADAPTERINFO *pQ
                 DXGK_DRIVERCAPS *pDriverCaps = (DXGK_DRIVERCAPS *)pQueryAdapterInfo->pOutputData;
 #ifdef VIOGPU_WIN7
                 RtlZeroMemory(pDriverCaps, pQueryAdapterInfo->OutputDataSize);
+                // Win7 dxgkrnl (DXGADAPTER::Initialize) requires WDDMVersion to
+                // be DXGKDDI_WDDMv1 (0x1000) when InitialData.Version >= 0x2000;
+                // 0 is rejected outright, and 0x2000 (WDDMv1_1_VIRTUAL) requires
+                // the RemoteFX virtual-render DDIs.
+                pDriverCaps->WDDMVersion = DXGKDDI_WDDMv1;
                 pDriverCaps->HighestAcceptableAddress.QuadPart = (ULONG64)-1;
                 pDriverCaps->ApertureSegmentCommitLimit = (SIZE_T)256 * 1024 * 4096;
                 pDriverCaps->FlipCaps.FlipOnVSyncMmIo = TRUE;
@@ -1033,8 +1038,8 @@ NTSTATUS VioGpuAdapter::QueryAdapterInfo(_In_ CONST DXGKARG_QUERYADAPTERINFO *pQ
                 pDriverCaps->SchedulingCaps.MultiEngineAware = 1;
                 pDriverCaps->GpuEngineTopology.NbAsymetricProcessingNodes = 1;
                 DbgPrint(TRACE_LEVEL_INFORMATION,
-                         ("%s Win7 DRIVERCAPS OutputDataSize=%u\n",
-                          __FUNCTION__, pQueryAdapterInfo->OutputDataSize));
+                         ("%s Win7 DRIVERCAPS OutputDataSize=%u WDDMVersion=0x%x\n",
+                          __FUNCTION__, pQueryAdapterInfo->OutputDataSize, pDriverCaps->WDDMVersion));
 #else
                 DbgPrint(TRACE_LEVEL_ERROR,
                          ("InterruptMessageNumber = %d, WDDMVersion = %d\n",
