@@ -715,18 +715,6 @@ VioGpu3DBuildPagingBuffer(_In_ CONST HANDLE hAdapter, _In_ DXGKARG_BUILDPAGINGBU
     VIOGPU_ASSERT_CHK(pAdapter != NULL);
 
     DbgPrint(TRACE_LEVEL_VERBOSE, ("---> %s operation=%d\n", __FUNCTION__, pBuildPagingBuffer->Operation));
-#ifdef VIOGPU_WIN7
-    {
-        static LONG s_pbLog = 0;
-        LONG n = InterlockedIncrement(&s_pbLog);
-        if (n <= 25)
-        {
-            DbgPrint(TRACE_LEVEL_INFORMATION,
-                     ("[W7] BuildPagingBuffer #%ld op=%d hAlloc=%p\n",
-                      n, pBuildPagingBuffer->Operation, pBuildPagingBuffer->MapApertureSegment.hAllocation));
-        }
-    }
-#endif
 
     // Paging DMA buffers are recycled with their private-data area.  A cookie
     // left by a buffer that was built but never submitted still names a live
@@ -1148,7 +1136,11 @@ VioGpu3DSubmitCommand(_In_ CONST HANDLE hAdapter, _In_ CONST DXGKARG_SUBMITCOMMA
         // See VioGpu3DPatch: an error here is a guaranteed 0x119 bugcheck, so
         // the packet is dropped and its fence retired instead.
         pAdapter->CompleteFenceWithoutWork(pSubmitCommand->SubmissionFenceId,
+#ifdef VIOGPU_WIN7
+                                           0,
+#else
                                            pSubmitCommand->NodeOrdinal,
+#endif
                                            pSubmitCommand->EngineOrdinal);
         return STATUS_SUCCESS;
     }

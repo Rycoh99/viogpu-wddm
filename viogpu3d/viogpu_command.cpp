@@ -99,7 +99,15 @@ void VioGpuCommand::PrepareSubmit(const DXGKARG_SUBMITCOMMAND *pSubmitCommand)
     DbgPrint(TRACE_LEVEL_VERBOSE, ("<---> %s", __FUNCTION__));
 
     m_FenceId = pSubmitCommand->SubmissionFenceId;
+#ifdef VIOGPU_WIN7
+    // DXGKARG_SUBMITCOMMAND on Win7 (WDDM 1.1) is 0x58 bytes and ends at
+    // DmaBufferVirtualAddress; NodeOrdinal (offset 0x58) was added in WDDM
+    // 1.2 (Win8) and reads uninitialized stack memory from dxgmms1.sys,
+    // causing STOP 0xD1 at DIRQL inside VidSchDdiNotifyInterruptWorker.
+    m_NodeOrdinal = 0;
+#else
     m_NodeOrdinal = pSubmitCommand->NodeOrdinal;
+#endif
     m_EngineOrdinal = pSubmitCommand->EngineOrdinal;
     // dxgkrnl still routes some contexts (GDI/system, and any context created
     // without virtual addressing) through this non-virtual DDI, but under
@@ -119,20 +127,6 @@ void VioGpuCommand::PrepareSubmit(const DXGKARG_SUBMITCOMMAND *pSubmitCommand)
     // the runtime's submission-overhead profiling does not actually
     // execute the body.
     m_NullRendering = pSubmitCommand->Flags.NullRendering ? TRUE : FALSE;
-#ifdef VIOGPU_WIN7
-    {
-        static LONG s_subLog = 0;
-        LONG n = InterlockedIncrement(&s_subLog);
-        if (n <= 20)
-        {
-            DbgPrint(TRACE_LEVEL_INFORMATION,
-                     ("[W7] SubmitCmd #%ld fence=%u flags=0x%x privSz=%u bodySz=%Iu\n",
-                      n, pSubmitCommand->SubmissionFenceId, pSubmitCommand->Flags.Value,
-                      pSubmitCommand->DmaBufferPrivateDataSize,
-                      (size_t)(m_pEnd - m_pCommand)));
-        }
-    }
-#endif
 }
 
 void VioGpuCommand::MirrorBody(void *priv, ULONG privSize, const void *body, SIZE_T size)
@@ -233,7 +227,15 @@ void VioGpuCommand::PrepareSubmitVirtual(const DXGKARG_SUBMITCOMMANDVIRTUAL *pSu
     DbgPrint(TRACE_LEVEL_VERBOSE, ("<---> %s", __FUNCTION__));
 
     m_FenceId = pSubmitCommand->SubmissionFenceId;
+#ifdef VIOGPU_WIN7
+    // DXGKARG_SUBMITCOMMAND on Win7 (WDDM 1.1) is 0x58 bytes and ends at
+    // DmaBufferVirtualAddress; NodeOrdinal (offset 0x58) was added in WDDM
+    // 1.2 (Win8) and reads uninitialized stack memory from dxgmms1.sys,
+    // causing STOP 0xD1 at DIRQL inside VidSchDdiNotifyInterruptWorker.
+    m_NodeOrdinal = 0;
+#else
     m_NodeOrdinal = pSubmitCommand->NodeOrdinal;
+#endif
     m_EngineOrdinal = pSubmitCommand->EngineOrdinal;
 
     // DmaBufferVirtualAddress is a GPU virtual address, not a CPU-mappable
@@ -313,18 +315,6 @@ void VioGpuCommand::Run()
         m_pCommand += cmdHdr->size;
 
         DbgPrint(TRACE_LEVEL_VERBOSE, ("<---> %s fence_id=%d running command=%d\n", __FUNCTION__, m_FenceId, cmdHdr->type));
-#ifdef VIOGPU_WIN7
-        {
-            static LONG s_runLog = 0;
-            LONG n = InterlockedIncrement(&s_runLog);
-            if (n <= 20)
-            {
-                DbgPrint(TRACE_LEVEL_INFORMATION,
-                         ("[W7] CmdRun #%ld fence=%u type=%u sz=%u flags=0x%x\n",
-                          n, m_FenceId, cmdHdr->type, cmdHdr->size, cmdHdr->flags));
-            }
-        }
-#endif
 
         switch (cmdHdr->type)
         {
@@ -1175,7 +1165,11 @@ NTSTATUS VioGpuCommander::SubmitCommand(const DXGKARG_SUBMITCOMMAND *pSubmitComm
                   __FUNCTION__,
                   pSubmitCommand->SubmissionFenceId));
         m_pAdapter->CompleteFenceWithoutWork(pSubmitCommand->SubmissionFenceId,
+#ifdef VIOGPU_WIN7
+                                             0,
+#else
                                              pSubmitCommand->NodeOrdinal,
+#endif
                                              pSubmitCommand->EngineOrdinal);
         return STATUS_SUCCESS;
     }

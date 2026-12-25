@@ -353,22 +353,6 @@ NTSTATUS VioGpuDevice::Present(_Inout_ DXGKARG_PRESENT *pPresent)
     PAGED_CODE();
 
     DbgPrint(TRACE_LEVEL_VERBOSE, ("<--> %s\n", __FUNCTION__));
-#ifdef VIOGPU_WIN7
-    {
-        static LONG s_presLog = 0;
-        LONG n = InterlockedIncrement(&s_presLog);
-        if (n <= 25)
-        {
-            void *srcH = pPresent->pAllocationList ? pPresent->pAllocationList[DXGK_PRESENT_SOURCE_INDEX].hDeviceSpecificAllocation : NULL;
-            void *dstH = pPresent->pAllocationList ? pPresent->pAllocationList[DXGK_PRESENT_DESTINATION_INDEX].hDeviceSpecificAllocation : NULL;
-            DbgPrint(TRACE_LEVEL_INFORMATION,
-                     ("[W7] Present #%ld flags=0x%x dma=%p dmaSz=%u priv=%p privSz=%u srcH=%p dstH=%p sub=%u\n",
-                      n, pPresent->Flags.Value, pPresent->pDmaBuffer, pPresent->DmaSize,
-                      pPresent->pDmaBufferPrivateData, pPresent->DmaBufferPrivateDataSize,
-                      srcH, dstH, pPresent->SubRectCnt));
-        }
-    }
-#endif
 
     // Mark the private data as ours so the submit phase never mistakes this
     // packet for a paging packet; paths below that build a command stamp its
@@ -620,18 +604,6 @@ NTSTATUS VioGpuDevice::Render(DXGKARG_RENDER *pRender)
 {
     PAGED_CODE();
     DbgPrint(TRACE_LEVEL_VERBOSE, ("<--- %s\n", __FUNCTION__));
-#ifdef VIOGPU_WIN7
-    {
-        static LONG s_renLog = 0;
-        LONG n = InterlockedIncrement(&s_renLog);
-        if (n <= 10)
-        {
-            DbgPrint(TRACE_LEVEL_INFORMATION,
-                     ("[W7] Render #%ld dma=%p dmaSz=%u allocs=%u\n",
-                      n, pRender->pDmaBuffer, pRender->DmaSize, pRender->AllocationListSize));
-        }
-    }
-#endif
 
     // See Present.
     VioGpuDmaPrivClaim(pRender->pDmaBufferPrivateData, pRender->DmaBufferPrivateDataSize);
@@ -813,19 +785,6 @@ NTSTATUS VioGpuDevice::OpenAllocation(_In_ CONST DXGKARG_OPENALLOCATION *pOpenAl
         }
         VioGpuDeviceAllocation *devAlloc = allocation->Open(this);
         openAllocationInfo->hDeviceSpecificAllocation = devAlloc->ToHandle();
-#ifdef VIOGPU_WIN7
-        {
-            static LONG s_openLog = 0;
-            LONG n = InterlockedIncrement(&s_openLog);
-            if (n <= 15)
-            {
-                DbgPrint(TRACE_LEVEL_INFORMATION,
-                         ("[W7] OpenAlloc #%ld hAlloc=0x%x res_id=%u devAlloc=%p flags=0x%x\n",
-                          n, openAllocationInfo->hAllocation, allocation->GetId(),
-                          devAlloc, pOpenAllocation->Flags.Value));
-            }
-        }
-#endif
         // Remember the D3DKMT-handle binding: escapes and later DDIs
         // resolve through it when GetHandleData draws a blank (WDDM2).
         // Opening the same allocation twice on one device returns the same
