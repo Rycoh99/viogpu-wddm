@@ -715,6 +715,18 @@ VioGpu3DBuildPagingBuffer(_In_ CONST HANDLE hAdapter, _In_ DXGKARG_BUILDPAGINGBU
     VIOGPU_ASSERT_CHK(pAdapter != NULL);
 
     DbgPrint(TRACE_LEVEL_VERBOSE, ("---> %s operation=%d\n", __FUNCTION__, pBuildPagingBuffer->Operation));
+#ifdef VIOGPU_WIN7
+    {
+        static LONG s_pbLog = 0;
+        LONG n = InterlockedIncrement(&s_pbLog);
+        if (n <= 25)
+        {
+            DbgPrint(TRACE_LEVEL_INFORMATION,
+                     ("[W7] BuildPagingBuffer #%ld op=%d hAlloc=%p\n",
+                      n, pBuildPagingBuffer->Operation, pBuildPagingBuffer->MapApertureSegment.hAllocation));
+        }
+    }
+#endif
 
     // Paging DMA buffers are recycled with their private-data area.  A cookie
     // left by a buffer that was built but never submitted still names a live
@@ -1222,10 +1234,14 @@ VioGpu3DDdiCreateContext(_In_ CONST HANDLE hDevice, _Inout_ DXGKARG_CREATECONTEX
     pCreateContext->ContextInfo.AllocationListSize = kernelContext ? DXGK_ALLOCATION_LIST_SIZE_GDICONTEXT : 1024;
     pCreateContext->ContextInfo.PatchLocationListSize = kernelContext ? DXGK_ALLOCATION_LIST_SIZE_GDICONTEXT : 1024;
 
-    // Explicit (zero) context caps; single node, so the paging companion is
-    // node 0.
+#ifndef VIOGPU_WIN7
+    // WDDM 2.0+ fields (offset 24..31 in DXGK_CONTEXTINFO). On Win7,
+    // DXGKARG_CREATECONTEXT is 64 bytes (0x40), so writing
+    // PagingCompanionNodeId at offset 0x40 overruns DXGCONTEXT::Initialize's
+    // stack frame (clobbering saved r15).
     pCreateContext->ContextInfo.Caps.Value = 0;
     pCreateContext->ContextInfo.PagingCompanionNodeId = 0;
+#endif
     // DMA buffers must live in the aperture segment (bit 0 = segment 1).
     // Leaving the set at 0 makes VidMm take its legacy contiguous-memory path
     // (MSDN: "allocates contiguous paged-locked memory") which never creates

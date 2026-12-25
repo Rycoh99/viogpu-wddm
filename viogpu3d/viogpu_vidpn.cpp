@@ -1916,6 +1916,19 @@ NTSTATUS VioGpuVidPN::SetVidPnSourceVisibility(_In_ CONST DXGKARG_SETVIDPNSOURCE
     PAGED_CODE();
 
     DbgPrint(TRACE_LEVEL_VERBOSE, ("---> %s\n", __FUNCTION__));
+#ifdef VIOGPU_WIN7
+    {
+        static LONG s_visLog = 0;
+        LONG n = InterlockedIncrement(&s_visLog);
+        if (n <= 15)
+        {
+            DbgPrint(TRACE_LEVEL_INFORMATION,
+                     ("[W7] SetVidPnSourceVisibility #%ld src=%u visible=%u\n",
+                      n, pSetVidPnSourceVisibility->VidPnSourceId,
+                      pSetVidPnSourceVisibility->Visible));
+        }
+    }
+#endif
 
     VIOGPU_ASSERT(pSetVidPnSourceVisibility != NULL);
     VIOGPU_ASSERT((pSetVidPnSourceVisibility->VidPnSourceId < MAX_VIEWS) ||
@@ -3015,6 +3028,21 @@ NTSTATUS VioGpuVidPN::SetVidPnSourceAddress(const DXGKARG_SETVIDPNSOURCEADDRESS 
                                    newRes ? newRes->IsBlob() : FALSE,
                                    pSetVidPnSourceAddress->VidPnSourceId,
                                    pSetVidPnSourceAddress->Duration));
+#ifdef VIOGPU_WIN7
+    {
+        static LONG s_saLog = 0;
+        LONG n = InterlockedIncrement(&s_saLog);
+        if (n <= 15)
+        {
+            DbgPrint(TRACE_LEVEL_INFORMATION,
+                     ("[W7] SetVidPnSourceAddress #%ld res_id=%u seg=%u addr=0x%I64x flags=0x%x\n",
+                      n, newRes ? newRes->GetId() : 0,
+                      pSetVidPnSourceAddress->PrimarySegment,
+                      pSetVidPnSourceAddress->PrimaryAddress.QuadPart,
+                      pSetVidPnSourceAddress->Flags.Value));
+        }
+    }
+#endif
 
     return STATUS_SUCCESS;
 };

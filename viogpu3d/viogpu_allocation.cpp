@@ -879,6 +879,18 @@ void VioGpuAllocation::FlushToScreen(UINT scan_id)
         m_adapter->ctrlQueue.ResFlush(m_Id, rect);
     } else {
         DbgPrint(TRACE_LEVEL_VERBOSE, ("---> %s scanout 3d res_id=%d %dx%d\n", __FUNCTION__, m_Id, m_3dOptions.width, m_3dOptions.height));
+#ifdef VIOGPU_WIN7
+        {
+            static LONG s_flushLog = 0;
+            LONG n = InterlockedIncrement(&s_flushLog);
+            if (n <= 15)
+            {
+                DbgPrint(TRACE_LEVEL_INFORMATION,
+                         ("[W7] FlushToScreen #%ld 3d res_id=%u %ux%u\n",
+                          n, m_Id, m_3dOptions.width, m_3dOptions.height));
+            }
+        }
+#endif
         m_adapter->ctrlQueue.SetScanout(scan_id, m_Id, m_3dOptions.width, m_3dOptions.height, 0, 0);
         m_adapter->ctrlQueue.ResFlush(m_Id, m_3dOptions.width, m_3dOptions.height, 0, 0);
     }
@@ -1180,6 +1192,20 @@ NTSTATUS VioGpuAllocation::DxgkCreateAllocation(VioGpuAdapter *adapter, DXGKARG_
             }
             allocationInfo->SupportedReadSegmentSet = 0b1;
             allocationInfo->SupportedWriteSegmentSet = 0b1;
+#ifdef VIOGPU_WIN7
+            {
+                static LONG s_caLog = 0;
+                LONG n = InterlockedIncrement(&s_caLog);
+                if (n <= 15)
+                {
+                    DbgPrint(TRACE_LEVEL_INFORMATION,
+                             ("[W7] CreateAlloc #%ld 3d res_id=%u %ux%u fmt=%u coh=%d sz=%Iu\n",
+                              n, allocation->GetId(), resourceExchange->Options3D.width,
+                              resourceExchange->Options3D.height, resourceExchange->Options3D.format,
+                              allocation->IsCoherent(), allocationInfo->Size));
+                }
+            }
+#endif
             break;
         case VIOGPU_RESOURCE_TYPE_BLOB:
             DbgPrint(TRACE_LEVEL_VERBOSE, ("<--- %s blob res_id=%d size=%d\n",

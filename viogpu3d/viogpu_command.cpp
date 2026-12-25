@@ -119,6 +119,20 @@ void VioGpuCommand::PrepareSubmit(const DXGKARG_SUBMITCOMMAND *pSubmitCommand)
     // the runtime's submission-overhead profiling does not actually
     // execute the body.
     m_NullRendering = pSubmitCommand->Flags.NullRendering ? TRUE : FALSE;
+#ifdef VIOGPU_WIN7
+    {
+        static LONG s_subLog = 0;
+        LONG n = InterlockedIncrement(&s_subLog);
+        if (n <= 20)
+        {
+            DbgPrint(TRACE_LEVEL_INFORMATION,
+                     ("[W7] SubmitCmd #%ld fence=%u flags=0x%x privSz=%u bodySz=%Iu\n",
+                      n, pSubmitCommand->SubmissionFenceId, pSubmitCommand->Flags.Value,
+                      pSubmitCommand->DmaBufferPrivateDataSize,
+                      (size_t)(m_pEnd - m_pCommand)));
+        }
+    }
+#endif
 }
 
 void VioGpuCommand::MirrorBody(void *priv, ULONG privSize, const void *body, SIZE_T size)
@@ -299,6 +313,18 @@ void VioGpuCommand::Run()
         m_pCommand += cmdHdr->size;
 
         DbgPrint(TRACE_LEVEL_VERBOSE, ("<---> %s fence_id=%d running command=%d\n", __FUNCTION__, m_FenceId, cmdHdr->type));
+#ifdef VIOGPU_WIN7
+        {
+            static LONG s_runLog = 0;
+            LONG n = InterlockedIncrement(&s_runLog);
+            if (n <= 20)
+            {
+                DbgPrint(TRACE_LEVEL_INFORMATION,
+                         ("[W7] CmdRun #%ld fence=%u type=%u sz=%u flags=0x%x\n",
+                          n, m_FenceId, cmdHdr->type, cmdHdr->size, cmdHdr->flags));
+            }
+        }
+#endif
 
         switch (cmdHdr->type)
         {
