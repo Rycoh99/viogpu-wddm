@@ -1149,7 +1149,14 @@ NTSTATUS VioGpuAllocation::DxgkCreateAllocation(VioGpuAdapter *adapter, DXGKARG_
                                            allocationInfo->Size,
                                            resourceExchange->Options3D.width,
                                            resourceExchange->Options3D.height));
+#ifdef VIOGPU_WIN7
+            // Win7 dxgmms1 (VIDMM_GLOBAL::CreateOneAllocation) rejects any
+            // primary or CDD shared-primary allocation with non-zero
+            // EvictionSegmentSet (0 = evict to system memory).
+            allocationInfo->EvictionSegmentSet = 0;
+#else
             allocationInfo->EvictionSegmentSet = 1; // don't use apperture for eviction
+#endif
             allocationInfo->PreferredSegment.SegmentId0 = 1;
             allocationInfo->PreferredSegment.Direction0 = 0;
             allocationInfo->Flags.CpuVisible = TRUE;
@@ -1239,7 +1246,11 @@ NTSTATUS VioGpuAllocation::DxgkCreateAllocation(VioGpuAdapter *adapter, DXGKARG_
                                            resourceExchange->OptionsShared.width,
                                            resourceExchange->OptionsShared.height,
                                            resourceExchange->OptionsShared.primary));
+#ifdef VIOGPU_WIN7
+            allocationInfo->EvictionSegmentSet = 0;
+#else
             allocationInfo->EvictionSegmentSet = 1;
+#endif
             allocationInfo->PreferredSegment.SegmentId0 = 1;
             allocationInfo->PreferredSegment.Direction0 = 0;
             allocationInfo->Flags.CpuVisible = TRUE;

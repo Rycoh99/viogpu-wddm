@@ -1147,14 +1147,17 @@ NTSTATUS VioGpuAdapter::QueryAdapterInfo(_In_ CONST DXGKARG_QUERYADAPTERINFO *pQ
                     RtlZeroMemory(pSegmentInfo->pSegmentDescriptor, sizeof(DXGK_SEGMENTDESCRIPTOR) * nbSegments);
                     FillPagingBufferInfo(pSegmentInfo);
 
-                    // Segment 1: CPU-invisible cache-coherent aperture (WDDM 1.1 descriptor)
+                    // Segment 1: cache-coherent aperture (WDDM 1.1 descriptor).
+                    // Win7 dxgmms1 (VIDMM_GLOBAL::CreateOneAllocation) requires
+                    // SupportedWriteSegmentSet of a CDD SharedPrimarySurface /
+                    // Primary to have DXGK_SEGMENTFLAGS.CpuVisible set.
                     DXGK_SEGMENTDESCRIPTOR *pAp = &pSegmentInfo->pSegmentDescriptor[0];
                     pAp->BaseAddress.QuadPart = 0xC0000000;
                     pAp->Size = (SIZE_T)256 * 1024 * 4096;
                     pAp->CommitLimit = (SIZE_T)256 * 1024 * 4096;
                     pAp->Flags.Aperture = TRUE;
                     pAp->Flags.CacheCoherent = TRUE;
-                    pAp->Flags.CpuVisible = FALSE;
+                    pAp->Flags.CpuVisible = TRUE;
 
                     if (nbSegments == 2)
                     {
