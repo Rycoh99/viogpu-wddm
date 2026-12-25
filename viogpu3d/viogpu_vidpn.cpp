@@ -332,9 +332,9 @@ void VioGpuVidPN::Powerdown()
 NTSTATUS VioGpuVidPN::CommitVidPn(_In_ CONST DXGKARG_COMMITVIDPN *CONST pCommitVidPn)
 {
     PAGED_CODE();
-    DbgPrint(TRACE_LEVEL_INFORMATION, ("---> %s source=%u flags=0x%x\n", __FUNCTION__,
+    DbgPrint(TRACE_LEVEL_INFORMATION, ("---> %s source=%u off=%u\n", __FUNCTION__,
                                        pCommitVidPn ? pCommitVidPn->AffectedVidPnSourceId : 0,
-                                       pCommitVidPn ? pCommitVidPn->Flags.Value : 0));
+                                       pCommitVidPn ? pCommitVidPn->Flags.PathPoweredOff : 0));
 
     VIOGPU_ASSERT(pCommitVidPn != NULL);
     VIOGPU_ASSERT(pCommitVidPn->AffectedVidPnSourceId < MAX_VIEWS);
