@@ -464,7 +464,11 @@ VioGpuAdapter::VioGpuAdapter(_In_ DEVICE_OBJECT *pPhysicalDeviceObject)
     ExInitializeNPagedLookasideList(&m_PresentFenceLookaside,
                                     NULL,
                                     NULL,
+#ifdef VIOGPU_WIN7
+                                    0,
+#else
                                     POOL_NX_ALLOCATION,
+#endif
                                     sizeof(PRESENT_FENCE_CTX),
                                     'fPgV',
                                     0);
@@ -588,7 +592,10 @@ NTSTATUS VioGpuAdapter::StartDevice(_In_ DXGK_START_INFO *pDxgkStartInfo,
     VIOGPU_ASSERT(pDxgkInterface != NULL);
     VIOGPU_ASSERT(pNumberOfViews != NULL);
     VIOGPU_ASSERT(pNumberOfChildren != NULL);
-    RtlCopyMemory(&m_DxgkInterface, pDxgkInterface, sizeof(m_DxgkInterface));
+    RtlZeroMemory(&m_DxgkInterface, sizeof(m_DxgkInterface));
+    RtlCopyMemory(&m_DxgkInterface,
+                  pDxgkInterface,
+                  min(sizeof(m_DxgkInterface), (SIZE_T)pDxgkInterface->Size));
 
     Status = m_DxgkInterface.DxgkCbGetDeviceInformation(m_DxgkInterface.DeviceHandle, &m_DeviceInfo);
     if (!NT_SUCCESS(Status))
@@ -1015,6 +1022,7 @@ NTSTATUS VioGpuAdapter::QueryAdapterInfo(_In_ CONST DXGKARG_QUERYADAPTERINFO *pQ
 #ifdef VIOGPU_WIN7
                 RtlZeroMemory(pDriverCaps, pQueryAdapterInfo->OutputDataSize);
                 pDriverCaps->HighestAcceptableAddress.QuadPart = (ULONG64)-1;
+                pDriverCaps->ApertureSegmentCommitLimit = (SIZE_T)256 * 1024 * 4096;
                 pDriverCaps->FlipCaps.FlipOnVSyncMmIo = TRUE;
                 pDriverCaps->MaxQueuedFlipOnVSync = 1;
                 pDriverCaps->SchedulingCaps.MultiEngineAware = 1;

@@ -268,6 +268,36 @@ extern "C" NTSTATUS DriverEntry(_In_ DRIVER_OBJECT *pDriverObject, _In_ UNICODE_
     DbgPrint(TRACE_LEVEL_VERBOSE, ("<--- %s\n", __FUNCTION__));
     return Status;
 }
+
+#ifdef VIOGPU_WIN7
+// WDK 10 links BufferOverflowFastFailK.lib whose GsDriverEntry assumes the
+// Windows 8+ kernel loader already randomized __security_cookie and triggers
+// int 0x29 (FAST_FAIL_GS_COOKIE_INIT -> BSOD 0x7E / 0x80000003) on Windows 7.
+// Provide a Win7-safe entry point that initializes the /GS cookie before
+// calling DriverEntry.
+extern "C" ULONG_PTR __security_cookie;
+extern "C" ULONG_PTR __security_cookie_complement;
+
+extern "C" __declspec(safebuffers) NTSTATUS Win7DriverEntry(_In_ DRIVER_OBJECT *pDriverObject,
+                                                            _In_ UNICODE_STRING *pRegistryPath)
+{
+    const ULONG_PTR kDefaultCookie = 0x00002B992DDFA232ULL;
+    if (__security_cookie == 0 || __security_cookie == kDefaultCookie)
+    {
+        LARGE_INTEGER pc = KeQueryPerformanceCounter(NULL);
+        ULONG_PTR seed = (ULONG_PTR)pc.QuadPart ^ (ULONG_PTR)pDriverObject ^ (ULONG_PTR)&pc;
+        seed ^= (seed >> 16);
+        seed &= 0x0000FFFFFFFFFFFFULL;
+        if (seed == 0 || seed == kDefaultCookie)
+        {
+            seed = kDefaultCookie + 1;
+        }
+        __security_cookie = seed;
+        __security_cookie_complement = ~seed;
+    }
+    return DriverEntry(pDriverObject, pRegistryPath);
+}
+#endif
 // END: Init Code
 #pragma code_seg(pop)
 

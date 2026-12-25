@@ -401,6 +401,7 @@
       <WppScanConfigurationData>trace.h</WppScanConfigurationData>
     </ClCompile>
     <Link>
+      <EntryPointSymbol>Win7DriverEntry</EntryPointSymbol>
       <AdditionalOptions>%(AdditionalOptions) /SUBSYSTEM:NATIVE,6.01 /OSVERSION:6.01 /GUARD:NO</AdditionalOptions>
       <AdditionalDependencies>%(AdditionalDependencies);$(KernelBufferOverflowLib);$(DDK_LIB_PATH)ntoskrnl.lib;$(DDK_LIB_PATH)hal.lib;$(DDK_LIB_PATH)wmilib.lib;$(DDK_LIB_PATH)\displib.lib;virtiolib.lib</AdditionalDependencies>
       <AdditionalLibraryDirectories>..\VirtIO\$(OutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
@@ -460,6 +461,7 @@
       <WppScanConfigurationData>trace.h</WppScanConfigurationData>
     </ClCompile>
     <Link>
+      <EntryPointSymbol>Win7DriverEntry</EntryPointSymbol>
       <AdditionalOptions>%(AdditionalOptions) /SUBSYSTEM:NATIVE,6.01 /OSVERSION:6.01 /GUARD:NO</AdditionalOptions>
       <AdditionalDependencies>%(AdditionalDependencies);$(KernelBufferOverflowLib);$(DDK_LIB_PATH)ntoskrnl.lib;$(DDK_LIB_PATH)hal.lib;$(DDK_LIB_PATH)wmilib.lib;$(DDK_LIB_PATH)\displib.lib;virtiolib.lib</AdditionalDependencies>
       <AdditionalLibraryDirectories>..\VirtIO\$(OutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
