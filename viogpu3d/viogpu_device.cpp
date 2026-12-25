@@ -84,7 +84,14 @@ NTSTATUS VioGpuDevice::GenerateBltPresent(DXGKARG_PRESENT *pPresent, VioGpuDevic
 
     DbgPrint(TRACE_LEVEL_VERBOSE, ("<--> %s\n", __FUNCTION__));
 
-    DbgPrint(TRACE_LEVEL_WARNING, ("<--> %s srcCoherent=%d dstCoherent=%d\n", __FUNCTION__, src->IsCoherent(), dst->IsCoherent()));
+    static LONG s_bltLogCount = 0;
+    if (InterlockedIncrement(&s_bltLogCount) <= 10)
+    {
+        DbgPrint(TRACE_LEVEL_INFORMATION,
+                 ("<--> %s #%ld src=%u(coh=%d) dst=%u(coh=%d) subRects=%u\n",
+                  __FUNCTION__, s_bltLogCount, src->GetId(), src->IsCoherent(),
+                  dst->GetId(), dst->IsCoherent(), pPresent->SubRectCnt));
+    }
 
     UCHAR *dmaBuf = (UCHAR *)pPresent->pDmaBuffer;
 
@@ -360,7 +367,11 @@ NTSTATUS VioGpuDevice::Present(_Inout_ DXGKARG_PRESENT *pPresent)
         VioGpuAllocation *srcAlloc = NULL;
         ULONGLONG flipToken = 0;
         BOOLEAN packetGate = FALSE;
+#ifdef VIOGPU_WIN7
+        DXGK_ALLOCATIONLIST *dxgk_src = &pPresent->pAllocationList[DXGK_PRESENT_SOURCE_INDEX];
+#else
         DXGK_PRESENTALLOCATIONINFO *dxgk_src = &pPresent->pAllocationInfo[DXGK_PRESENT_SOURCE_INDEX];
+#endif
         if (dxgk_src->hDeviceSpecificAllocation)
         {
             VioGpuDeviceAllocation *srcDev =
@@ -461,8 +472,16 @@ NTSTATUS VioGpuDevice::Present(_Inout_ DXGKARG_PRESENT *pPresent)
 
     cmd->SetDmaBuf((char *)pPresent->pDmaBuffer);
 
+#ifdef VIOGPU_WIN7
+    // WDDM 1.x (WDDMVersion < 0x2000): dxgkrnl populates pAllocationList
+    // (24-byte DXGK_ALLOCATIONLIST entries), NOT pAllocationInfo (32-byte
+    // DXGK_PRESENTALLOCATIONINFO entries).
+    DXGK_ALLOCATIONLIST *dxgk_src = &pPresent->pAllocationList[DXGK_PRESENT_SOURCE_INDEX];
+    DXGK_ALLOCATIONLIST *dxgk_dst = &pPresent->pAllocationList[DXGK_PRESENT_DESTINATION_INDEX];
+#else
     DXGK_PRESENTALLOCATIONINFO *dxgk_src = &pPresent->pAllocationInfo[DXGK_PRESENT_SOURCE_INDEX];
     DXGK_PRESENTALLOCATIONINFO *dxgk_dst = &pPresent->pAllocationInfo[DXGK_PRESENT_DESTINATION_INDEX];
+#endif
 
     VioGpuDeviceAllocation *src = NULL;
     VioGpuDeviceAllocation *dst = NULL;
@@ -504,8 +523,13 @@ NTSTATUS VioGpuDevice::Present(_Inout_ DXGKARG_PRESENT *pPresent)
     // DXGK_PRESENT_SOURCE_INDEX (1) / DXGK_PRESENT_DESTINATION_INDEX (2);
     // there is no separate length field, so the count is
     // DXGK_PRESENT_MAX_INDEX + 1.
+#ifdef VIOGPU_WIN7
+    NTSTATUS attachStatus = cmd->AttachAllocations(pPresent->pAllocationList,
+                                                   DXGK_PRESENT_MAX_INDEX + 1);
+#else
     NTSTATUS attachStatus = cmd->AttachAllocations(pPresent->pAllocationInfo,
                                                    DXGK_PRESENT_MAX_INDEX + 1);
+#endif
     if (!NT_SUCCESS(attachStatus))
     {
         m_pAdapter->commander.Unstamp(cmd);

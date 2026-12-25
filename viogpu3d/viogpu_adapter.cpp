@@ -1030,6 +1030,7 @@ NTSTATUS VioGpuAdapter::QueryAdapterInfo(_In_ CONST DXGKARG_QUERYADAPTERINFO *pQ
                 // the RemoteFX virtual-render DDIs.
                 pDriverCaps->WDDMVersion = DXGKDDI_WDDMv1;
                 pDriverCaps->HighestAcceptableAddress.QuadPart = (ULONG64)-1;
+                pDriverCaps->MaxAllocationListSlotId = 255;
                 pDriverCaps->ApertureSegmentCommitLimit = (SIZE_T)256 * 1024 * 4096;
                 pDriverCaps->FlipCaps.FlipOnVSyncMmIo = TRUE;
                 pDriverCaps->MaxQueuedFlipOnVSync = 1;

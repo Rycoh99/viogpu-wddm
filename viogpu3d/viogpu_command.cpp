@@ -638,6 +638,17 @@ void VioGpuCommand::Run()
 end:
     DbgPrint(TRACE_LEVEL_VERBOSE, ("<---> %s finished fence_id=%d, this=%p, m_pAdapter=%p\n", __FUNCTION__, m_FenceId, this, m_pAdapter));
 
+    // Re-arm scanout flush AFTER the blt's host TRANSFER_TO_HOST +
+    // RESOURCE_COPY_REGION have completed so an earlier vsync tick cannot
+    // consume m_shouldFlip before the new pixels land in the shared primary.
+    // RearmFlipIfScanout only compares the pointer value under m_sourceLock
+    // and never dereferences it.
+    if (m_allocations && m_allocationsLength == DXGK_PRESENT_MAX_INDEX + 1 &&
+        m_allocations[DXGK_PRESENT_DESTINATION_INDEX])
+    {
+        m_pAdapter->vidpn.RearmFlipIfScanout(m_allocations[DXGK_PRESENT_DESTINATION_INDEX]);
+    }
+
     delete[] m_allocations;
 
     // Retire the DXGK fence. For a command with outstanding async submissions
