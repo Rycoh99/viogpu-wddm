@@ -30,6 +30,7 @@ if /I "%ARG%"=="x86"      set "ARCHS=!ARCHS! x86" & goto next
 if /I "%ARG%"=="x64"      set "ARCHS=!ARCHS! x64" & goto next
 if /I "%ARG%"=="amd64"    set "ARCHS=!ARCHS! x64" & goto next
 if /I "%ARG%"=="ARM64"    set "ARCHS=!ARCHS! ARM64" & goto next
+if /I "%ARG%"=="Win7"     set "OSES=!OSES! Win7" & goto next
 if /I "%ARG%"=="Win10"    set "OSES=!OSES! Win10" & goto next
 if /I "%ARG%"=="Win11"    set "OSES=!OSES! Win11" & goto next
 if /I "%ARG%"=="Debug"    set "FLAVOR=Debug" & goto next

@@ -178,9 +178,9 @@ static NTSTATUS InjectFramebufferResource(_Inout_ PCM_RESOURCE_LIST *ppResourceL
 
         /* We need to re-allocate with room for a new resource descriptor */
         resourceListSize = (UINT_PTR)list - (UINT_PTR)pResourceList;
-        pResourceList = (PCM_RESOURCE_LIST)ExAllocatePoolUninitialized(NonPagedPoolNx,
-                                                                       resourceListSize + sizeof(CM_FULL_RESOURCE_DESCRIPTOR),
-                                                                       VIOGPUTAG);
+        pResourceList = (PCM_RESOURCE_LIST)VioGpuAllocUninit(NonPagedPoolNx,
+                                                             resourceListSize + sizeof(CM_FULL_RESOURCE_DESCRIPTOR),
+                                                             VIOGPUTAG);
         if (!pResourceList)
         {
             return STATUS_INSUFFICIENT_RESOURCES;

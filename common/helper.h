@@ -82,6 +82,31 @@ extern "C"
 
 #define VIOGPUTAG                          'OIVg'
 
+#ifdef VIOGPU_WIN7
+// Windows 7 (NT 6.1) does not support NonPagedPoolNx (bugchecks BAD_POOL_CALLER)
+// or ExAllocatePoolZero / ExAllocatePoolUninitialized (WDK 10+). Route pool
+// allocations through ExAllocatePoolWithTag with NonPagedPool instead.
+static __forceinline PVOID VioGpuAllocZero(POOL_TYPE PoolType, SIZE_T Size, ULONG Tag)
+{
+    POOL_TYPE pt = (PoolType == NonPagedPoolNx) ? NonPagedPool : PoolType;
+    PVOID p = ExAllocatePoolWithTag(pt, Size, Tag);
+    if (p != NULL)
+    {
+        RtlZeroMemory(p, Size);
+    }
+    return p;
+}
+
+static __forceinline PVOID VioGpuAllocUninit(POOL_TYPE PoolType, SIZE_T Size, ULONG Tag)
+{
+    POOL_TYPE pt = (PoolType == NonPagedPoolNx) ? NonPagedPool : PoolType;
+    return ExAllocatePoolWithTag(pt, Size, Tag);
+}
+#else
+#define VioGpuAllocZero   ExAllocatePoolZero
+#define VioGpuAllocUninit ExAllocatePoolUninitialized
+#endif
+
 // DbgPrintEx, not DbgPrint: WPP's textual scan emits a
 // WPP_CALL_<file>_cpp<line> stub only at literal DbgPrint sites, so a
 // DbgPrint nested inside this macro would expand at a line for which

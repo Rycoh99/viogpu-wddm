@@ -98,7 +98,7 @@ static VOID VioGpuReadDriverParameters(_In_ PUNICODE_STRING pRegistryPath)
     // Build a NUL-terminated "<service>\Parameters" path for
     // RTL_REGISTRY_ABSOLUTE (pRegistryPath is counted, not terminated).
     SIZE_T cb = pRegistryPath->Length + sizeof(paramsSuffix);
-    PWCHAR path = (PWCHAR)ExAllocatePoolZero(PagedPool, cb, VIOGPU3D_REGPATH_TAG);
+    PWCHAR path = (PWCHAR)VioGpuAllocZero(PagedPool, cb, VIOGPU3D_REGPATH_TAG);
     if (path == NULL)
     {
         DbgPrint(TRACE_LEVEL_ERROR, ("%s failed to allocate registry path\n", __FUNCTION__));
@@ -112,10 +112,18 @@ static VOID VioGpuReadDriverParameters(_In_ PUNICODE_STRING pRegistryPath)
     // DbgPrint verbosity (TRACE_LEVEL_*).  Absent or 0 keeps the
     // compiled-in level, which is silent unless DBG_VERBOSE was defined --
     // this value is the only way to turn KMD tracing on without a rebuild.
+#ifdef VIOGPU_WIN7
+    // RTL_QUERY_REGISTRY_TYPECHECK was added in Windows 8; Win7 rejects it.
+    query[0].Flags = RTL_QUERY_REGISTRY_DIRECT;
+    query[0].Name = (PWSTR)L"DebugLevel";
+    query[0].EntryContext = &debugLevel;
+    query[0].DefaultType = REG_DWORD;
+#else
     query[0].Flags = RTL_QUERY_REGISTRY_DIRECT | RTL_QUERY_REGISTRY_TYPECHECK;
     query[0].Name = (PWSTR)L"DebugLevel";
     query[0].EntryContext = &debugLevel;
     query[0].DefaultType = (REG_DWORD << RTL_QUERY_REGISTRY_TYPECHECK_SHIFT) | REG_DWORD;
+#endif
     query[0].DefaultData = &defaultValue;
     query[0].DefaultLength = sizeof(defaultValue);
 
@@ -151,7 +159,12 @@ extern "C" NTSTATUS DriverEntry(_In_ DRIVER_OBJECT *pDriverObject, _In_ UNICODE_
     // the desktop flips.  The D3D11 runtime's 2.3 UMD DDI (needed for BGRA8
     // typed UAV) is offered independently by the UMD's version ladder and
     // does not require the KMD side to move.
+#ifdef VIOGPU_WIN7
+    // Windows 7 (NT 6.1) supports WDDM 1.1 only.
+    InitialData.Version = DXGKDDI_INTERFACE_VERSION_WIN7;
+#else
     InitialData.Version = DXGKDDI_INTERFACE_VERSION_WDDM2_2;
+#endif
 
     InitialData.DxgkDdiAddDevice = VioGpu3DAddDevice;
     InitialData.DxgkDdiStartDevice = VioGpu3DStartDevice;
@@ -201,10 +214,12 @@ extern "C" NTSTATUS DriverEntry(_In_ DRIVER_OBJECT *pDriverObject, _In_ UNICODE_
     InitialData.DxgkDdiSetVidPnSourceAddress = VioGpu3DSetVidPnSourceAddress;
     InitialData.DxgkDdiRecommendMonitorModes = VioGpu3DRecommendMonitorModes;
     InitialData.DxgkDdiQueryVidPnHWCapability = VioGpu3DQueryVidPnHWCapability;
+#ifndef VIOGPU_WIN7
     InitialData.DxgkDdiSystemDisplayEnable = VioGpu3DSystemDisplayEnable;
     InitialData.DxgkDdiSystemDisplayWrite = VioGpu3DSystemDisplayWrite;
 
     InitialData.DxgkDdiStopDeviceAndReleasePostDisplayOwnership = VioGpu3DStopDeviceAndReleasePostDisplayOwnership;
+#endif
 
     InitialData.DxgkDdiCreateDevice = VioGpu3DCreateDevice;
     InitialData.DxgkDdiDestroyDevice = VioGpu3DDestroyDevice;
@@ -215,14 +230,17 @@ extern "C" NTSTATUS DriverEntry(_In_ DRIVER_OBJECT *pDriverObject, _In_ UNICODE_
     InitialData.DxgkDdiCollectDbgInfo = VioGpu3DDdiCollectDbgInfo;
     InitialData.DxgkDdiQueryCurrentFence = VioGpu3DDdiQueryCurrentFence;
 
+#ifndef VIOGPU_WIN7
     InitialData.DxgkDdiQueryEngineStatus = VioGpu3DDdiQueryEngineStatus;
     InitialData.DxgkDdiResetEngine = VioGpu3DDdiResetEngine;
     InitialData.DxgkDdiCancelCommand = VioGpu3DDdiCancelCommand;
 
     InitialData.DxgkDdiGetNodeMetadata = VioGpu3DDdiGetNodeMetadata;
+#endif
     InitialData.DxgkDdiControlInterrupt = VioGpu3DDdiControlInterrupt;
     InitialData.DxgkDdiGetScanLine = VioGpu3DDdiGetScanLine;
 
+#ifndef VIOGPU_WIN7
     // WDDM2 (GpuMmu) DDIs.
     InitialData.DxgkDdiCreateProcess = VioGpu3DCreateProcess;
     InitialData.DxgkDdiDestroyProcess = VioGpu3DDestroyProcess;
@@ -236,6 +254,7 @@ extern "C" NTSTATUS DriverEntry(_In_ DRIVER_OBJECT *pDriverObject, _In_ UNICODE_
     // DDI", then 549 StartAdapter_AddAdapterFailed, 0xC000000D).
     InitialData.DxgkDdiCalibrateGpuClock = VioGpu3DDdiCalibrateGpuClock;
     InitialData.DxgkDdiSetStablePowerState = VioGpu3DDdiSetStablePowerState;
+#endif
 
     VioGpuReadDriverParameters(pRegistryPath);
 
@@ -1210,7 +1229,7 @@ VioGpu3DCreateProcess(_In_ CONST HANDLE hAdapter, _Inout_ DXGKARG_CREATEPROCESS 
     // page table behind it -- nothing dereferences GPU VAs in the
     // rendering-bypass model.
     VIOGPU_WDDM2_PROCESS *pProcess = (VIOGPU_WDDM2_PROCESS *)
-        ExAllocatePoolZero(NonPagedPoolNx, sizeof(VIOGPU_WDDM2_PROCESS), VIOGPU3D_PROCESS_TAG);
+        VioGpuAllocZero(NonPagedPoolNx, sizeof(VIOGPU_WDDM2_PROCESS), VIOGPU3D_PROCESS_TAG);
     if (pProcess == NULL)
     {
         DbgPrint(TRACE_LEVEL_ERROR, ("<--- %s failed to allocate process struct\n", __FUNCTION__));

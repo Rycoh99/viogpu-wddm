@@ -981,9 +981,13 @@ NTSTATUS VioGpuAdapter::QueryAdapterInfo(_In_ CONST DXGKARG_QUERYADAPTERINFO *pQ
                                          virtio_is_feature_enabled(m_u64GuestFeatures, VIRTIO_GPU_F_CONTEXT_INIT);
                 info->Flags.HasShmem = m_VioDev.shmem.available;
                 // Wire selection: the UMD picks the BY_ID blob map/unmap wire
-                // from this.  Always set, but it stays a flag because the
-                // struct is UMD-facing ABI.
+                // from this.  WDDM 1.1 (Win7) has no GpuMmu / virtual context
+                // path, so report Wddm2 = 0 to select the legacy D3DKMT path.
+#ifdef VIOGPU_WIN7
+                info->Flags.Wddm2 = 0;
+#else
                 info->Flags.Wddm2 = 1;
+#endif
                 info->Flags.Reserved = 0;
                 info->SupportedCapsetIDs = m_supportedCapsetIDs;
                 info->AdapterLuid = m_AdapterLuid;
@@ -1008,6 +1012,15 @@ NTSTATUS VioGpuAdapter::QueryAdapterInfo(_In_ CONST DXGKARG_QUERYADAPTERINFO *pQ
                 }
 
                 DXGK_DRIVERCAPS *pDriverCaps = (DXGK_DRIVERCAPS *)pQueryAdapterInfo->pOutputData;
+#ifdef VIOGPU_WIN7
+                RtlZeroMemory(pDriverCaps, pQueryAdapterInfo->OutputDataSize);
+                pDriverCaps->HighestAcceptableAddress.QuadPart = (ULONG64)-1;
+                pDriverCaps->FlipCaps.FlipOnVSyncMmIo = TRUE;
+                pDriverCaps->MaxQueuedFlipOnVSync = 1;
+                pDriverCaps->SchedulingCaps.MultiEngineAware = 1;
+                pDriverCaps->SchedulingCaps.PreemptionAware = 1;
+                pDriverCaps->GpuEngineTopology.NbAsymetricProcessingNodes = 1;
+#else
                 DbgPrint(TRACE_LEVEL_ERROR,
                          ("InterruptMessageNumber = %d, WDDMVersion = %d\n",
                           pDriverCaps->InterruptMessageNumber,
@@ -1063,6 +1076,7 @@ NTSTATUS VioGpuAdapter::QueryAdapterInfo(_In_ CONST DXGKARG_QUERYADAPTERINFO *pQ
                 // DisplayOwnership", which this driver does unconditionally --
                 // it is not a statement about the PCI class of the device.
                 pDriverCaps->SupportNonVGA = TRUE;
+#endif
 
                 // Disable pointer on viogpu3d for now
                 // if (IsPointerEnabled()) {
@@ -1091,6 +1105,51 @@ NTSTATUS VioGpuAdapter::QueryAdapterInfo(_In_ CONST DXGKARG_QUERYADAPTERINFO *pQ
                 // flip latch service the MMIO-flip flow.
 
                 DbgPrint(TRACE_LEVEL_VERBOSE, ("<--- %s Driver caps return\n", __FUNCTION__));
+                return STATUS_SUCCESS;
+            }
+        case DXGKQAITYPE_QUERYSEGMENT:
+            {
+                if (pQueryAdapterInfo->OutputDataSize < sizeof(DXGK_QUERYSEGMENTOUT))
+                {
+                    DbgPrint(TRACE_LEVEL_ERROR,
+                             ("pQueryAdapterInfo->OutputDataSize (0x%u) is smaller than sizeof(DXGK_QUERYSEGMENTOUT) "
+                              "(0x%u)\n",
+                              pQueryAdapterInfo->OutputDataSize,
+                              sizeof(DXGK_QUERYSEGMENTOUT)));
+                    return STATUS_BUFFER_TOO_SMALL;
+                }
+
+                DXGK_QUERYSEGMENTOUT *pSegmentInfo = (DXGK_QUERYSEGMENTOUT *)pQueryAdapterInfo->pOutputData;
+                const UINT nbSegments = m_VioDev.shmem.available ? 2 : 1;
+                pSegmentInfo->NbSegment = nbSegments;
+                if (pSegmentInfo->pSegmentDescriptor)
+                {
+                    RtlZeroMemory(pSegmentInfo->pSegmentDescriptor, sizeof(DXGK_SEGMENTDESCRIPTOR) * nbSegments);
+                    FillPagingBufferInfo(pSegmentInfo);
+
+                    // Segment 1: CPU-invisible cache-coherent aperture (WDDM 1.1 descriptor)
+                    DXGK_SEGMENTDESCRIPTOR *pAp = &pSegmentInfo->pSegmentDescriptor[0];
+                    pAp->BaseAddress.QuadPart = 0xC0000000;
+                    pAp->Size = (SIZE_T)256 * 1024 * 4096;
+                    pAp->CommitLimit = (SIZE_T)256 * 1024 * 4096;
+                    pAp->Flags.Aperture = TRUE;
+                    pAp->Flags.CacheCoherent = TRUE;
+                    pAp->Flags.CpuVisible = FALSE;
+
+                    if (nbSegments == 2)
+                    {
+                        DXGK_SEGMENTDESCRIPTOR *pSh = &pSegmentInfo->pSegmentDescriptor[1];
+                        pSh->BaseAddress.QuadPart = VioGpuAdapter::SHMEM_GPU_BASE_VA;
+                        pSh->Size = m_VioDev.shmem.length;
+                        pSh->CommitLimit = m_VioDev.shmem.length;
+                        pSh->CpuTranslatedAddress.QuadPart =
+                            m_PciResources.GetPciBar(m_VioDev.shmem.bar)->GetPA().QuadPart + m_VioDev.shmem.offset;
+                        pSh->Flags.Aperture = FALSE;
+                        pSh->Flags.CacheCoherent = TRUE;
+                        pSh->Flags.CpuVisible = TRUE;
+                    }
+                }
+                DbgPrint(TRACE_LEVEL_VERBOSE, ("<--- %s Requested segments (v1)\n", __FUNCTION__));
                 return STATUS_SUCCESS;
             }
         case DXGKQAITYPE_QUERYSEGMENT3:
@@ -2423,7 +2482,11 @@ void VioGpuAdapter::MFenceWrite(ULONGLONG phys, UINT64 value)
     // too long to hold a spin lock across.
     PHYSICAL_ADDRESS pa;
     pa.QuadPart = (LONGLONG)physPage;
+#ifdef VIOGPU_WIN7
+    volatile UINT64 *mapped = (volatile UINT64 *)MmMapIoSpace(pa, PAGE_SIZE, MmCached);
+#else
     volatile UINT64 *mapped = (volatile UINT64 *)MmMapIoSpaceEx(pa, PAGE_SIZE, PAGE_READWRITE);
+#endif
     if (mapped == NULL)
     {
         DbgPrint(TRACE_LEVEL_ERROR,
@@ -2489,7 +2552,11 @@ volatile UINT64 *VioGpuAdapter::MFenceMapPin(ULONGLONG phys)
     // Map outside the lock (PASSIVE): MmMapIoSpaceEx reserves system PTEs.
     PHYSICAL_ADDRESS pa;
     pa.QuadPart = (LONGLONG)physPage;
+#ifdef VIOGPU_WIN7
+    volatile UINT64 *mapped = (volatile UINT64 *)MmMapIoSpace(pa, PAGE_SIZE, MmCached);
+#else
     volatile UINT64 *mapped = (volatile UINT64 *)MmMapIoSpaceEx(pa, PAGE_SIZE, PAGE_READWRITE);
+#endif
     if (mapped == NULL)
     {
         DbgPrint(TRACE_LEVEL_ERROR, ("%s: map failed phys=0x%llx\n", __FUNCTION__, phys));
@@ -3753,7 +3820,7 @@ static VOID AllocMapReap(LIST_ENTRY *reap)
 
 VOID VioGpuAdapter::KmtMapInsert(D3DKMT_HANDLE handle, VioGpuAllocation *allocation)
 {
-    ALLOC_MAP_ENTRY *node = (ALLOC_MAP_ENTRY *)ExAllocatePoolZero(NonPagedPoolNx, sizeof(*node), VIOGPUTAG);
+    ALLOC_MAP_ENTRY *node = (ALLOC_MAP_ENTRY *)VioGpuAllocZero(NonPagedPoolNx, sizeof(*node), VIOGPUTAG);
     if (node == NULL)
     {
         DbgPrint(TRACE_LEVEL_ERROR, ("%s OOM for handle=%x\n", __FUNCTION__, handle));
@@ -3812,7 +3879,7 @@ VioGpuAllocation *VioGpuAdapter::KmtMapLookup(D3DKMT_HANDLE handle)
 
 VOID VioGpuAdapter::CookieMapInsert(ULONGLONG cookie, VioGpuAllocation *allocation)
 {
-    ALLOC_MAP_ENTRY *node = (ALLOC_MAP_ENTRY *)ExAllocatePoolZero(NonPagedPoolNx, sizeof(*node), VIOGPUTAG);
+    ALLOC_MAP_ENTRY *node = (ALLOC_MAP_ENTRY *)VioGpuAllocZero(NonPagedPoolNx, sizeof(*node), VIOGPUTAG);
     if (node == NULL)
     {
         DbgPrint(TRACE_LEVEL_ERROR, ("%s OOM for cookie=%llx\n", __FUNCTION__, cookie));
@@ -3865,7 +3932,7 @@ ULONGLONG VioGpuAdapter::ShmemAlloc(SIZE_T size)
         }
         ULONG pageCount = (ULONG)(m_VioDev.shmem.length >> PAGE_SHIFT);
         ULONG bytes = ((pageCount + 31) / 32) * sizeof(ULONG);
-        m_ShmemBitmapBuffer = (PULONG)ExAllocatePoolZero(NonPagedPoolNx, bytes, VIOGPUTAG);
+        m_ShmemBitmapBuffer = (PULONG)VioGpuAllocZero(NonPagedPoolNx, bytes, VIOGPUTAG);
         if (m_ShmemBitmapBuffer == NULL)
         {
             KeReleaseSpinLock(&m_PendingCreateLock, irql);

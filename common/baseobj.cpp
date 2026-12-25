@@ -10,7 +10,7 @@ _When_((PoolType & NonPagedPoolMustSucceed) != 0,
 {
     Size = (Size != 0) ? Size : 1;
 
-    void *pObject = ExAllocatePoolUninitialized(PoolType, Size, VIOGPUTAG);
+    void *pObject = VioGpuAllocUninit(PoolType, Size, VIOGPUTAG);
 
     if (pObject != NULL)
     {
@@ -31,7 +31,7 @@ operator new[](size_t Size, POOL_TYPE PoolType)
 
     Size = (Size != 0) ? Size : 1;
 
-    void *pObject = ExAllocatePoolUninitialized(PoolType, Size, VIOGPUTAG);
+    void *pObject = VioGpuAllocUninit(PoolType, Size, VIOGPUTAG);
 
     if (pObject != NULL)
     {

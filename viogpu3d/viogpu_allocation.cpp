@@ -1509,7 +1509,7 @@ NTSTATUS VioGpuAllocation::EscapeResourceInfo(VIOGPU_RES_INFO_REQ *resInfo, VioG
                     KmdShmemMapping *node = NULL;
                     if (userVa != NULL)
                     {
-                        node = (KmdShmemMapping *)ExAllocatePoolZero(NonPagedPoolNx, sizeof(KmdShmemMapping),
+                        node = (KmdShmemMapping *)VioGpuAllocZero(NonPagedPoolNx, sizeof(KmdShmemMapping),
                                                                      VIOGPUTAG);
                     }
                     if (node != NULL)

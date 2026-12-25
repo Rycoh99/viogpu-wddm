@@ -301,8 +301,16 @@ class VioGpuVidPN
     // a KTIMER period is whole milliseconds expiring on the default ~15.6
     // ms clock, which turns 120 Hz into 125 Hz with a tick's worth of
     // jitter on top.
+#ifdef VIOGPU_WIN7
+    // Windows 7 predates ExAllocateTimer (Win8.1), so use a standard KTIMER + KDPC.
+    KTIMER m_vsyncTimer;
+    KDPC m_vsyncDpc;
+    BOOLEAN m_vsyncTimerInit = FALSE;
+    static KDEFERRED_ROUTINE VsyncTimerDpc;
+#else
     PEX_TIMER m_vsyncTimer = NULL;
     static EXT_CALLBACK VsyncTimerCallback;
+#endif
 
     // Vsync period in effect (100ns units), so the flip thread restarts
     // the schedule only when a mode change alters the refresh rate.

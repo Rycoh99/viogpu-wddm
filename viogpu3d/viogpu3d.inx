@@ -20,8 +20,9 @@ CatalogFile=viogpu3d.cat
 PnpLockdown     = 1
 
 [DestinationDirs]
-VioGpu3D_Files.Driver = 13   ; drivers
-VioGpu3D_Files.Usermode = 13 ; DriverStore
+VioGpu3D_Files.Driver = INX_DRV_DIRID   ; drivers (12 on Win7, 13 on Win10+)
+VioGpu3D_Files.Usermode = INX_UMD_DIRID ; System32 on Win7, DriverStore (13) on Win10+
+VioGpu3D_Files.Wow = INX_WOW_DIRID      ; SysWOW64 (16425) on Win7, DriverStore (13) on Win10+
 
 
 
@@ -60,12 +61,14 @@ INX_ARM64X_NATIVE_COPY
 INX_ARM64X_EC_COPY
 INX_VK_ARM64X_NATIVE_COPY
 INX_VK_ARM64X_EC_COPY
+
+[VioGpu3D_Files.Wow]
 INX_WOW_COPY
 
 [VioGpu3D_Inst]
 Include=msdv.inf
 FeatureScore=F9
-CopyFiles=VioGpu3D_Files.Driver, VioGpu3D_Files.Usermode
+CopyFiles=VioGpu3D_Files.Driver, VioGpu3D_Files.Usermode, VioGpu3D_Files.Wow
 AddReg=VioGpu3D_DeviceSettings
 
 
@@ -81,7 +84,7 @@ AddReg = VioGpu3D_PCI_MSIX
 ServiceType = %SERVICE_KERNEL_DRIVER%
 StartType = %SERVICE_DEMAND_START%
 ErrorControl = %SERVICE_ERROR_IGNORE%
-ServiceBinary = %13%\viogpu3d.sys
+ServiceBinary = INX_DRV_PATH\viogpu3d.sys
 
 ; User-mode resolution agent service. Runs as LocalSystem and brokers
 ; viogpuap.exe (co-located below) into the interactive user session.
@@ -90,7 +93,7 @@ DisplayName = %VioGpuSvc.DisplayName%
 ServiceType = %SERVICE_WIN32_OWN_PROCESS%
 StartType = %SERVICE_AUTO_START%
 ErrorControl = %SERVICE_ERROR_NORMAL%
-ServiceBinary = %13%\vgpusrv.exe
+ServiceBinary = INX_UMD_PATH\vgpusrv.exe
 
 [VioGpu3D_EventLog_Inst]
 AddReg = VioGpu3D_EventLog_Inst.AddReg
@@ -105,9 +108,9 @@ HKR,, FlexResolution,              %REG_DWORD%, 1
 HKR,, UsePhysicalMemory,           %REG_DWORD%, 0
 ; The D3D9 slot is "<>" (dxgkrnl's no-driver token): Windows then serves
 ; Direct3D 9 through D3D9On12 on top of the D3D12 UMD.
-HKR,, UserModeDriverName,          %REG_MULTI_SZ%, "<>",%13%\neptune_umd.dll,%13%\neptune_umd.dll,%13%\neptune_umd.dll
+HKR,, UserModeDriverName,          %REG_MULTI_SZ%, "<>",INX_UMD_PATH\neptune_umd.dll,INX_UMD_PATH\neptune_umd.dll,INX_UMD_PATH\neptune_umd.dll
 INX_WOW_UMDNAME
-HKR,, VulkanDriverName,            %REG_SZ%,       %13%\virtio_icd.json
+HKR,, VulkanDriverName,            %REG_SZ%,       INX_UMD_PATH\virtio_icd.json
 
 HKLM,"SYSTEM\CurrentControlSet\Control\GraphicsDrivers\Scheduler",EnablePreemption,%REG_DWORD%,0
 HKLM,"SYSTEM\CurrentControlSet\Control\GraphicsDrivers",TdrDebugMode,%REG_DWORD%,1

@@ -13,6 +13,10 @@
       <Configuration>Win10 Release</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
+    <ProjectConfiguration Include="Win7 Release|x64">
+      <Configuration>Win7 Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
     <ProjectConfiguration Include="Win11 Release|ARM64">
       <Configuration>Win11 Release</Configuration>
       <Platform>ARM64</Platform>
@@ -31,6 +35,10 @@
     </ProjectConfiguration>
     <ProjectConfiguration Include="Win10 Debug|x64">
       <Configuration>Win10 Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Win7 Debug|x64">
+      <Configuration>Win7 Debug</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
     <ProjectConfiguration Include="Win10 Debug|ARM64">
@@ -106,6 +114,15 @@
     <ALLOW_DATE_TIME>1</ALLOW_DATE_TIME>
     <DriverTargetPlatform>Universal</DriverTargetPlatform>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Win7 Release|x64'" Label="Configuration">
+    <TargetVersion>Windows10</TargetVersion>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>WindowsKernelModeDriver10.0</PlatformToolset>
+    <ConfigurationType>Driver</ConfigurationType>
+    <DriverType>WDM</DriverType>
+    <ALLOW_DATE_TIME>1</ALLOW_DATE_TIME>
+    <DriverTargetPlatform>Desktop</DriverTargetPlatform>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Win11 Release|x64'" Label="Configuration">
     <TargetVersion>Windows10</TargetVersion>
     <UseDebugLibraries>false</UseDebugLibraries>
@@ -132,6 +149,15 @@
     <DriverType>WDM</DriverType>
     <ALLOW_DATE_TIME>1</ALLOW_DATE_TIME>
     <DriverTargetPlatform>Universal</DriverTargetPlatform>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Win7 Debug|x64'" Label="Configuration">
+    <TargetVersion>Windows10</TargetVersion>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>WindowsKernelModeDriver10.0</PlatformToolset>
+    <ConfigurationType>Driver</ConfigurationType>
+    <DriverType>WDM</DriverType>
+    <ALLOW_DATE_TIME>1</ALLOW_DATE_TIME>
+    <DriverTargetPlatform>Desktop</DriverTargetPlatform>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Win10 Debug|ARM64'" Label="Configuration">
     <TargetVersion>Windows10</TargetVersion>
@@ -214,6 +240,12 @@
     <IntDir>objfre_win10_amd64\amd64\</IntDir>
     <TargetName>viogpu3d</TargetName>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Win7 Release|x64'">
+    <DebuggerFlavor>DbgengKernelDebugger</DebuggerFlavor>
+    <OutDir>objfre_win7_amd64\amd64\</OutDir>
+    <IntDir>objfre_win7_amd64\amd64\</IntDir>
+    <TargetName>viogpu3d</TargetName>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Win11 Release|x64'">
     <DebuggerFlavor>DbgengKernelDebugger</DebuggerFlavor>
     <OutDir>objfre_win11_amd64\amd64\</OutDir>
@@ -230,6 +262,12 @@
     <DebuggerFlavor>DbgengKernelDebugger</DebuggerFlavor>
     <OutDir>objchk_win10_amd64\amd64\</OutDir>
     <IntDir>objchk_win10_amd64\amd64\</IntDir>
+    <TargetName>viogpu3d</TargetName>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Win7 Debug|x64'">
+    <DebuggerFlavor>DbgengKernelDebugger</DebuggerFlavor>
+    <OutDir>objchk_win7_amd64\amd64\</OutDir>
+    <IntDir>objchk_win7_amd64\amd64\</IntDir>
     <TargetName>viogpu3d</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Win10 Debug|ARM64'">
@@ -354,6 +392,21 @@
     <PostBuildEvent>
     </PostBuildEvent>
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Win7 Release|x64'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(IntDir);%(AdditionalIncludeDirectories);$(DDK_INC_PATH);$(SDK_INC_PATH);..\common;..\shared;..\VirtIO;..\viogpu3d\;</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VIOGPU_WIN7=1;VIOGPU_3D=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <WppEnabled>true</WppEnabled>
+      <WppScanConfigurationData>trace.h</WppScanConfigurationData>
+    </ClCompile>
+    <Link>
+      <AdditionalOptions>/SUBSYSTEM:NATIVE,6.01 /OSVERSION:6.01 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalDependencies>%(AdditionalDependencies);$(KernelBufferOverflowLib);$(DDK_LIB_PATH)ntoskrnl.lib;$(DDK_LIB_PATH)hal.lib;$(DDK_LIB_PATH)wmilib.lib;$(DDK_LIB_PATH)\displib.lib;virtiolib.lib</AdditionalDependencies>
+      <AdditionalLibraryDirectories>..\VirtIO\$(OutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
+    <PostBuildEvent>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Win11 Release|x64'">
     <ClCompile>
       <AdditionalIncludeDirectories>$(IntDir);%(AdditionalIncludeDirectories);$(DDK_INC_PATH);$(SDK_INC_PATH);..\common;..\shared;..\VirtIO;..\viogpu3d\;</AdditionalIncludeDirectories>
@@ -392,6 +445,20 @@
       <WppScanConfigurationData>trace.h</WppScanConfigurationData>
     </ClCompile>
     <Link>
+      <AdditionalDependencies>%(AdditionalDependencies);$(KernelBufferOverflowLib);$(DDK_LIB_PATH)ntoskrnl.lib;$(DDK_LIB_PATH)hal.lib;$(DDK_LIB_PATH)wmilib.lib;$(DDK_LIB_PATH)\displib.lib;virtiolib.lib</AdditionalDependencies>
+      <AdditionalLibraryDirectories>..\VirtIO\$(OutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
+    <PostBuildEvent />
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Win7 Debug|x64'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(IntDir);%(AdditionalIncludeDirectories);$(DDK_INC_PATH);$(SDK_INC_PATH);..\common;..\shared;..\VirtIO;..\viogpu3d\;</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VIOGPU_WIN7=1;VIOGPU_3D=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <WppEnabled>true</WppEnabled>
+      <WppScanConfigurationData>trace.h</WppScanConfigurationData>
+    </ClCompile>
+    <Link>
+      <AdditionalOptions>/SUBSYSTEM:NATIVE,6.01 /OSVERSION:6.01 %(AdditionalOptions)</AdditionalOptions>
       <AdditionalDependencies>%(AdditionalDependencies);$(KernelBufferOverflowLib);$(DDK_LIB_PATH)ntoskrnl.lib;$(DDK_LIB_PATH)hal.lib;$(DDK_LIB_PATH)wmilib.lib;$(DDK_LIB_PATH)\displib.lib;virtiolib.lib</AdditionalDependencies>
       <AdditionalLibraryDirectories>..\VirtIO\$(OutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
@@ -589,7 +656,40 @@
     </Substitution>
     <!-- %25 is an escaped '%': MSBuild would otherwise read %13 as a hex
          character escape and eat the dirid. -->
-    <Substitution Include="INX_WOW_UMDNAME">
+    <Substitution Include="INX_DRV_DIRID" Condition="'$(TargetOS)'=='Win7'">
+      <ReplaceWith>12</ReplaceWith>
+    </Substitution>
+    <Substitution Include="INX_DRV_DIRID" Condition="'$(TargetOS)'!='Win7'">
+      <ReplaceWith>13</ReplaceWith>
+    </Substitution>
+    <Substitution Include="INX_UMD_DIRID" Condition="'$(TargetOS)'=='Win7'">
+      <ReplaceWith>11</ReplaceWith>
+    </Substitution>
+    <Substitution Include="INX_UMD_DIRID" Condition="'$(TargetOS)'!='Win7'">
+      <ReplaceWith>13</ReplaceWith>
+    </Substitution>
+    <Substitution Include="INX_WOW_DIRID" Condition="'$(TargetOS)'=='Win7'">
+      <ReplaceWith>16425</ReplaceWith>
+    </Substitution>
+    <Substitution Include="INX_WOW_DIRID" Condition="'$(TargetOS)'!='Win7'">
+      <ReplaceWith>13</ReplaceWith>
+    </Substitution>
+    <Substitution Include="INX_DRV_PATH" Condition="'$(TargetOS)'=='Win7'">
+      <ReplaceWith>%2512%25</ReplaceWith>
+    </Substitution>
+    <Substitution Include="INX_DRV_PATH" Condition="'$(TargetOS)'!='Win7'">
+      <ReplaceWith>%2513%25</ReplaceWith>
+    </Substitution>
+    <Substitution Include="INX_UMD_PATH" Condition="'$(TargetOS)'=='Win7'">
+      <ReplaceWith>%2511%25</ReplaceWith>
+    </Substitution>
+    <Substitution Include="INX_UMD_PATH" Condition="'$(TargetOS)'!='Win7'">
+      <ReplaceWith>%2513%25</ReplaceWith>
+    </Substitution>
+    <Substitution Include="INX_WOW_UMDNAME" Condition="'$(TargetOS)'=='Win7'">
+      <ReplaceWith Condition="'$(UseNeptuneWow)'=='true'">HKR,, UserModeDriverNameWow,       %25REG_MULTI_SZ%25, &quot;&lt;&gt;&quot;,%2516425%25\neptune_umd_x86.dll,%2516425%25\neptune_umd_x86.dll,%2516425%25\neptune_umd_x86.dll</ReplaceWith>
+    </Substitution>
+    <Substitution Include="INX_WOW_UMDNAME" Condition="'$(TargetOS)'!='Win7'">
       <ReplaceWith Condition="'$(UseNeptuneWow)'=='true'">HKR,, UserModeDriverNameWow,       %25REG_MULTI_SZ%25, &quot;&lt;&gt;&quot;,%2513%25\neptune_umd_x86.dll,%2513%25\neptune_umd_x86.dll,%2513%25\neptune_umd_x86.dll</ReplaceWith>
     </Substitution>
   </ItemGroup>

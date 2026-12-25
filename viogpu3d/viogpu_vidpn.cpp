@@ -110,11 +110,20 @@ VioGpuVidPN::~VioGpuVidPN()
 
     // The thread is gone, so nothing re-arms the timer; cancel it and wait
     // for an in-flight callback before the event it signals goes away.
+#ifdef VIOGPU_WIN7
+    if (m_vsyncTimerInit)
+    {
+        KeCancelTimer(&m_vsyncTimer);
+        KeFlushQueuedDpcs();
+        m_vsyncTimerInit = FALSE;
+    }
+#else
     if (m_vsyncTimer)
     {
         ExDeleteTimer(m_vsyncTimer, TRUE, TRUE, NULL);
         m_vsyncTimer = NULL;
     }
+#endif
 
     // Non-paged: instructions executed while m_sourceLock is held must not
     // fault, and this destructor is PAGE code.
@@ -194,6 +203,14 @@ NTSTATUS VioGpuVidPN::Start(ULONG *pNumberOfViews, ULONG *pNumberOfChildren)
     DbgPrint(TRACE_LEVEL_INFORMATION,
              ("<--- %s ColorFormat = %d\n", __FUNCTION__, m_CurrentModes[0].DispInfo.ColorFormat));
 
+#ifdef VIOGPU_WIN7
+    if (!m_vsyncTimerInit)
+    {
+        KeInitializeTimerEx(&m_vsyncTimer, SynchronizationTimer);
+        KeInitializeDpc(&m_vsyncDpc, VsyncTimerDpc, this);
+        m_vsyncTimerInit = TRUE;
+    }
+#else
     if (m_vsyncTimer == NULL)
     {
         m_vsyncTimer = ExAllocateTimer(VsyncTimerCallback, this, EX_TIMER_HIGH_RESOLUTION);
@@ -203,6 +220,7 @@ NTSTATUS VioGpuVidPN::Start(ULONG *pNumberOfViews, ULONG *pNumberOfChildren)
             return STATUS_INSUFFICIENT_RESOURCES;
         }
     }
+#endif
 
     HANDLE threadHandle = 0;
     m_shouldFlipStop = false;
@@ -221,6 +239,13 @@ NTSTATUS VioGpuVidPN::AcquirePostDisplayOwnership()
 {
     DbgPrint(TRACE_LEVEL_VERBOSE, ("<--- %s\n", __FUNCTION__));
 
+#ifdef VIOGPU_WIN7
+    // DxgkCbAcquirePostDisplayOwnership was introduced in WDDM 1.2 (Win8).
+    // On Win7, leave m_SystemDisplayInfo zeroed so Start() seeds it from
+    // the adapter's framebuffer physical address.
+    RtlZeroMemory(&m_SystemDisplayInfo, sizeof(m_SystemDisplayInfo));
+    return STATUS_SUCCESS;
+#else
     NTSTATUS Status = m_pDxgkInterface->DxgkCbAcquirePostDisplayOwnership(m_pDxgkInterface->DeviceHandle,
                                                                           &m_SystemDisplayInfo);
     if (!NT_SUCCESS(Status))
@@ -234,6 +259,7 @@ NTSTATUS VioGpuVidPN::AcquirePostDisplayOwnership()
     }
     DbgPrint(TRACE_LEVEL_VERBOSE, ("---> %s\n", __FUNCTION__));
     return Status;
+#endif
 }
 
 void VioGpuVidPN::ReleasePostDisplayOwnership(D3DDDI_VIDEO_PRESENT_TARGET_ID TargetId,
@@ -1782,7 +1808,7 @@ NTSTATUS VioGpuVidPN::EnumVidPnCofuncModality(_In_ CONST DXGKARG_ENUMVIDPNCOFUNC
                 RtlZeroMemory(&(LocalVidPnPresentPath.ContentTransformation.RotationSupport),
                               sizeof(D3DKMDT_VIDPN_PRESENT_PATH_ROTATION_SUPPORT));
                 LocalVidPnPresentPath.ContentTransformation.RotationSupport.Identity = 1;
-#if (DXGKDDI_INTERFACE_VERSION >= DXGKDDI_INTERFACE_VERSION_WDDM1_3_PATH_INDEPENDENT_ROTATION)
+#if !defined(VIOGPU_WIN7) && (DXGKDDI_INTERFACE_VERSION >= DXGKDDI_INTERFACE_VERSION_WDDM1_3_PATH_INDEPENDENT_ROTATION)
                 LocalVidPnPresentPath.ContentTransformation.RotationSupport.Offset0 = 1;
 #endif
                 SupportFieldsModified = TRUE;
@@ -2863,7 +2889,11 @@ void VioGpuVidPN::FlipThread(void *ctx)
         }
     }
 
+#ifdef VIOGPU_WIN7
+    KeCancelTimer(&vidpn->m_vsyncTimer);
+#else
     ExCancelTimer(vidpn->m_vsyncTimer, NULL);
+#endif
 }
 
 // Arm the one-shot vsync timer for the next slot of the absolute schedule
@@ -2881,19 +2911,36 @@ void VioGpuVidPN::ArmVsyncTimer(BOOLEAN restart)
     {
         m_nextVsyncDue = now + period;
     }
+#ifdef VIOGPU_WIN7
+    LARGE_INTEGER due;
+    due.QuadPart = -(LONGLONG)(m_nextVsyncDue - now);
+    KeSetTimerEx(&m_vsyncTimer, due, 0, &m_vsyncDpc);
+#else
     // A high-resolution timer's due time must be relative.
     ExSetTimer(m_vsyncTimer, -(LONGLONG)(m_nextVsyncDue - now), 0, NULL);
+#endif
 }
 
 // Runs at DISPATCH_LEVEL on every expiry of the vsync timer.  It
 // only wakes the flip thread; like OnPresentTokenRetired it must stay in
 // non-paged code.
+#ifdef VIOGPU_WIN7
+VOID VioGpuVidPN::VsyncTimerDpc(PKDPC Dpc, PVOID DeferredContext, PVOID SystemArgument1, PVOID SystemArgument2)
+{
+    UNREFERENCED_PARAMETER(Dpc);
+    UNREFERENCED_PARAMETER(SystemArgument1);
+    UNREFERENCED_PARAMETER(SystemArgument2);
+    VioGpuVidPN *vidpn = reinterpret_cast<VioGpuVidPN *>(DeferredContext);
+    KeSetEvent(&vidpn->m_vsyncEvent, IO_NO_INCREMENT, FALSE);
+}
+#else
 VOID VioGpuVidPN::VsyncTimerCallback(PEX_TIMER Timer, PVOID Context)
 {
     UNREFERENCED_PARAMETER(Timer);
     VioGpuVidPN *vidpn = reinterpret_cast<VioGpuVidPN *>(Context);
     KeSetEvent(&vidpn->m_vsyncEvent, IO_NO_INCREMENT, FALSE);
 }
+#endif
 
 void VioGpuVidPN::OnPresentTokenRetired()
 {
