@@ -60,10 +60,17 @@ void InitializeDebugPrints(IN PDRIVER_OBJECT DriverObject, IN PUNICODE_STRING Re
 {
     UNREFERENCED_PARAMETER(DriverObject);
     UNREFERENCED_PARAMETER(RegistryPath);
+#ifdef VIOGPU_WIN7
+    bDebugPrint = 1;
+    virtioDebugLevel = 0;
+    nDebugLevel = TRACE_LEVEL_INFORMATION;
+    bBreakAlways = 0;
+#else
     bDebugPrint = 0;
     virtioDebugLevel = 0;
     nDebugLevel = TRACE_LEVEL_NONE;
     bBreakAlways = 0;
+#endif
 
 #if defined(DBG_VERBOSE)
     bDebugPrint = 1;
@@ -340,7 +347,9 @@ VioGpu3DAddDevice(_In_ DEVICE_OBJECT *pPhysicalDeviceObject, _Outptr_ PVOID *ppD
 
     *ppDeviceContext = pAdapter->ToHandle();
 
+#ifndef VIOGPU_WIN7
     VioGpuInstallDisplayFixup(pPhysicalDeviceObject);
+#endif
 
     DbgPrint(TRACE_LEVEL_FATAL, ("<--- %s ppDeviceContext = %p\n", __FUNCTION__, pAdapter));
     return STATUS_SUCCESS;

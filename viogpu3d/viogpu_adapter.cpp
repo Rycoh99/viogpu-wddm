@@ -962,7 +962,10 @@ NTSTATUS VioGpuAdapter::QueryAdapterInfo(_In_ CONST DXGKARG_QUERYADAPTERINFO *pQ
     PAGED_CODE();
 
     VIOGPU_ASSERT(pQueryAdapterInfo != NULL);
-    DbgPrint(TRACE_LEVEL_VERBOSE, ("---> %s\n", __FUNCTION__));
+    DbgPrint(TRACE_LEVEL_INFORMATION,
+             ("---> %s Type=%d In=%u Out=%u\n",
+              __FUNCTION__, pQueryAdapterInfo->Type,
+              pQueryAdapterInfo->InputDataSize, pQueryAdapterInfo->OutputDataSize));
 
     switch (pQueryAdapterInfo->Type)
     {
@@ -1025,9 +1028,13 @@ NTSTATUS VioGpuAdapter::QueryAdapterInfo(_In_ CONST DXGKARG_QUERYADAPTERINFO *pQ
                 pDriverCaps->ApertureSegmentCommitLimit = (SIZE_T)256 * 1024 * 4096;
                 pDriverCaps->FlipCaps.FlipOnVSyncMmIo = TRUE;
                 pDriverCaps->MaxQueuedFlipOnVSync = 1;
+                // Only WDDM 1.1 bits: PreemptionAware is WDDM 1.2+ (reserved
+                // on Win7 and rejected by dxgkrnl with STATUS_INVALID_PARAMETER).
                 pDriverCaps->SchedulingCaps.MultiEngineAware = 1;
-                pDriverCaps->SchedulingCaps.PreemptionAware = 1;
                 pDriverCaps->GpuEngineTopology.NbAsymetricProcessingNodes = 1;
+                DbgPrint(TRACE_LEVEL_INFORMATION,
+                         ("%s Win7 DRIVERCAPS OutputDataSize=%u\n",
+                          __FUNCTION__, pQueryAdapterInfo->OutputDataSize));
 #else
                 DbgPrint(TRACE_LEVEL_ERROR,
                          ("InterruptMessageNumber = %d, WDDMVersion = %d\n",
@@ -1153,11 +1160,14 @@ NTSTATUS VioGpuAdapter::QueryAdapterInfo(_In_ CONST DXGKARG_QUERYADAPTERINFO *pQ
                         pSh->CpuTranslatedAddress.QuadPart =
                             m_PciResources.GetPciBar(m_VioDev.shmem.bar)->GetPA().QuadPart + m_VioDev.shmem.offset;
                         pSh->Flags.Aperture = FALSE;
-                        pSh->Flags.CacheCoherent = TRUE;
+                        // CacheCoherent applies only to aperture segments in WDDM 1.1.
+                        pSh->Flags.CacheCoherent = FALSE;
                         pSh->Flags.CpuVisible = TRUE;
                     }
                 }
-                DbgPrint(TRACE_LEVEL_VERBOSE, ("<--- %s Requested segments (v1)\n", __FUNCTION__));
+                DbgPrint(TRACE_LEVEL_INFORMATION,
+                         ("<--- %s Requested segments (v1) nb=%u desc=%p shmemLen=0x%I64x\n",
+                          __FUNCTION__, nbSegments, pSegmentInfo->pSegmentDescriptor, m_VioDev.shmem.length));
                 return STATUS_SUCCESS;
             }
         case DXGKQAITYPE_QUERYSEGMENT3:

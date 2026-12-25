@@ -17,8 +17,11 @@
 #endif // TRACE_LEVEL_INFORMATION
 
 #if DBG
+#ifdef VIOGPU_WIN7
+#define COM_DEBUG 1
+#else
 #define PRINT_DEBUG 1
-//#define COM_DEBUG 1
+#endif
 
     extern int nDebugLevel;
     extern int bBreakAlways;
